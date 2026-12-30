@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body{margin:0;overflow:hidden;background:#2b323d;touch-action:none}
+#ui{position:fixed;bottom:16px;width:100%;display:flex;gap:8px;justify-content:center}
+button{padding:12px 18px;border:0;border-radius:8px;background:#000a;color:#fff;font-size:16px}
+</style>
+<div id="ui">
+<button data-m="idle">Idle</button><button data-m="walk">Walk</button>
+<button data-m="look">Look</button><button data-m="turn">Turn</button>
+</div>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+"addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {RoundedBoxGeometry} from 'addons/geometries/RoundedBoxGeometry.js';
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x2b323d);
+scene.fog = new THREE.Fog(0x2b323d,14,30);
+const camera = new THREE.PerspectiveCamera(32,1,0.1,100);
+function resize(){
+  renderer.setSize(innerWidth,innerHeight);
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  const d = Math.max(7,3.6/camera.aspect)/(2*Math.tan(THREE.MathUtils.degToRad(16)));
+  camera.position.set(0,3.6,d);
+  camera.lookAt(0,2.55,0);
+}
+addEventListener('resize',resize); resize();
+
+// Lights
+scene.add(new THREE.HemisphereLight(0xaabbdd,0x221a18,1.3));
+function light(color,power,x,y,z){
+  const l = new THREE.DirectionalLight(color,power);
+  l.position.set(x,y,z); scene.add(l); return l;
+}
+const key = light(0xdde6ff,2.6,-4,8,6);
+key.castShadow = true;
+key.shadow.mapSize.set(1024,1024);
+key.shadow.normalBias = 0.03;
+Object.assign(key.shadow.camera,{left:-4,right:4,top:8,bottom:-3});
+light(0x6f9dff,4,4,5,-5);
+light(0xff5544,1.6,-5,3,-3);
+
+// Materials
+function noise(){
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  for(let x=0;x<128;x+=2) for(let y=0;y<128;y+=2){
+    const v = 100+Math.random()*100;
+    g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x,y,2,2);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2,2);
+  return t;
+}
+const weave = noise();
+const mat = (color,rough=0.8,bump=0) => new THREE.MeshStandardMaterial(
+  {color,roughness:rough,bumpMap:bump?weave:null,bumpScale:bump});
+const hoodie = mat(0x202127,0.92,2), rib = mat(0x17181d,0.95,4);
+const pants = mat(0x2d3038,0.9,1.5), shoe = mat(0x141417,0.45);
+const sole = mat(0x2a2a2e,0.7), bagM = mat(0x0e0e11,0.55,1);
+const metal = new THREE.MeshStandardMaterial({color:0x999999,metalness:0.9,roughness:0.3});
+const skin = mat(0xe8cfc0,0.65), hair = mat(0x0d0c10,0.45);
+const white = mat(0xe9e6e4,0.3), iris = mat(0x2a1812,0.15);
+const lid = mat(0x1a1214), lip = mat(0x8f5a58);
+
+// Builders
+function add(parent,geo,m,x=0,y=0,z=0){
+  const o = new THREE.Mesh(geo,m);
+  o.position.set(x,y,z); o.castShadow = o.receiveShadow = true;
+  parent.add(o); return o;
+}
+const box = (p,w,h,d,m,x,y,z,r=0.06) =>
+  add(p,new RoundedBoxGeometry(w,h,d,3,Math.min(r,w/2.1,h/2.1,d/2.1)),m,x,y,z);
+function group(p,x=0,y=0,z=0){
+  const g = new THREE.Group(); g.position.set(x,y,z); p.add(g); return g;
+}
+
+const boy = group(scene), body = group(boy);
+
+// Legs and sneakers
+const legs = [-1,1].map(s=>{
+  const hip = group(body,s*0.31,2.3,0);
+  box(hip,0.54,1.15,0.58,pants,0,-0.52,0);
+  const knee = group(hip,0,-1.07,0);
+  box(knee,0.5,1.05,0.54,pants,0,-0.47,0);
+  box(knee,0.54,0.14,0.58,pants,0,-0.93,0);
+  box(knee,0.56,0.26,0.82,shoe,0,-1.06,0.1,0.12);
+  box(knee,0.59,0.09,0.86,sole,0,-1.185,0.1);
+  for(let i=0;i<3;i++) box(knee,0.3,0.025,0.05,sole,0,-0.92,0.3+i*0.08);
+  return {hip,knee,s};
+});
+
+// Oversized hoodie
+const chest = group(body);
+box(chest,1.3,1.75,0.78,hoodie,0,3.03,0,0.2);
+box(chest,1.34,0.22,0.8,rib,0,2.19,0);
+box(chest,0.9,0.5,0.08,hoodie,0,2.6,0.4);
+box(chest,0.92,0.04,0.1,rib,0,2.85,0.405);
+box(chest,0.95,0.6,0.35,hoodie,0,3.6,-0.48,0.17);
+const collar = add(chest,new THREE.TorusGeometry(0.34,0.13,12,32),hoodie,0,3.9,-0.02);
+collar.rotation.x = Math.PI/2-0.15;
+for(const s of [-1,1]){
+  box(chest,0.035,0.55,0.035,sole,s*0.14,3.55,0.43,0.01);
+  box(chest,0.055,0.11,0.055,metal,s*0.14,3.23,0.43,0.01);
+}
+
+// Arms and hands
+const arms = [-1,1].map(s=>{
+  const sh = group(body,s*0.84,3.68,0);
+  sh.rotation.z = s*0.04;
+  box(sh,0.46,0.92,0.52,hoodie,0,-0.34,0,0.17);
+  const elbow = group(sh,0,-0.76,0);
+  box(elbow,0.43,0.75,0.48,hoodie,0,-0.32,0,0.14);
+  box(elbow,0.4,0.16,0.44,rib,0,-0.72,0);
+  box(elbow,0.27,0.3,0.28,skin,0,-0.93,0,0.09);
+  box(elbow,0.09,0.2,0.1,skin,-s*0.16,-0.9,0.07);
+  return {sh,elbow,s};
+});
+
+// Crossbody bag
+for(const z of [0.45,-0.42]){
+  const strap = box(chest,0.13,1.85,0.04,bagM,-0.05,3.12,z,0.02);
+  strap.rotation.z = -Math.atan2(1.12,1.45);
+}
+box(chest,0.13,0.05,0.86,bagM,0.53,3.9,0,0.02);
+box(chest,0.78,0.55,0.25,bagM,-0.6,2.33,0.54,0.1);
+box(chest,0.8,0.23,0.28,bagM,-0.6,2.52,0.54);
+box(chest,0.56,0.025,0.02,metal,-0.6,2.27,0.675,0.005);
+box(chest,0.09,0.12,0.04,metal,-0.6,2.4,0.69);
+
+// Head and face
+add(body,new THREE.CylinderGeometry(0.2,0.23,0.35,16),skin,0,3.95,0);
+const head = group(body,0,4.02,0);
+box(head,0.86,0.9,0.8,skin,0,0.48,0,0.16);
+for(const s of [-1,1]) box(head,0.1,0.24,0.17,skin,s*0.45,0.45,0);
+const eyes = group(head,0,0.5,0.402), pupils = [];
+for(const s of [-1,1]){
+  const x = s*0.19;
+  box(eyes,0.2,0.11,0.02,white,x,0,0,0.01);
+  const p = group(eyes,x,0,0.012); pupils.push({p,x});
+  box(p,0.095,0.1,0.012,iris,0,-0.003,0);
+  box(p,0.025,0.025,0.008,white,0.022,0.022,0.008);
+  box(eyes,0.23,0.03,0.035,lid,x,0.064,0.008).rotation.z = -s*0.06;
+  box(eyes,0.16,0.012,0.01,lip,x,-0.085,0,0.003);
+  box(head,0.24,0.04,0.03,hair,x,0.655,0.405).rotation.z = s*0.08;
+}
+box(head,0.07,0.14,0.07,skin,0,0.36,0.41,0.02);
+box(head,0.2,0.028,0.015,lip,0,0.2,0.405,0.005);
+
+// Layered messy hair (seeded so he always looks the same)
+let seed = 7;
+const rnd = (a=1) => ((seed = seed*16807 % 2147483647)/2147483647 - 0.5)*a;
+const up = new THREE.Vector3(0,1,0);
+const cone = new THREE.ConeGeometry(1,1,5);
+function lock(x,y,z,dx,dy,dz,len,r){
+  const d = new THREE.Vector3(dx+rnd(0.3),dy+rnd(0.2),dz+rnd(0.15)).normalize();
+  const m = add(head,cone,hair,x+d.x*len/2,y+d.y*len/2,z+d.z*len/2);
+  m.scale.set(r,len,r*0.65);
+  m.quaternion.setFromUnitVectors(up,d);
+}
+box(head,0.94,0.3,0.88,hair,0,0.94,-0.02,0.14);
+box(head,0.92,0.68,0.24,hair,0,0.66,-0.36,0.11);
+for(let i=0;i<70;i++){ // crown
+  const x = rnd(0.82), z = rnd(0.75);
+  lock(x,1.0,z, x*1.6,0.45,z*1.3-0.25, 0.3+rnd(0.14),0.11);
+}
+for(let i=0;i<13;i++){ // bangs
+  const x = -0.42+i*0.07;
+  lock(x,1.03,0.36, 0.3,-0.9,0.28, 0.36+rnd(0.08),0.085);
+}
+for(const s of [-1,1]) for(let i=0;i<14;i++) // sides
+  lock(s*0.42,0.94+rnd(0.12),0.22-i*0.045, s*0.18,-1,0, 0.38+rnd(0.14),0.09);
+for(let i=0;i<30;i++) // back
+  lock(rnd(0.82),0.6+rnd(0.55),-0.41, 0,-1,-0.25, 0.4+rnd(0.16),0.11);
+
+// Floor
+const floor = add(scene,new THREE.CircleGeometry(12,48),mat(0x252a31,1),0,-0.02,0);
+floor.rotation.x = -Math.PI/2;
+
+// Controls
+let mode = 'idle', angle = 0.25, drag = null, walk = 0, look = 0, phase = 0;
+document.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+  if(b.dataset.m==='turn') angle += Math.PI/4; else mode = b.dataset.m;
+});
+const el = renderer.domElement;
+el.onpointerdown = e => drag = e.clientX;
+el.onpointermove = e => { if(drag!==null){ angle += (e.clientX-drag)*0.01; drag = e.clientX; } };
+el.onpointerup = el.onpointercancel = () => drag = null;
+
+// Animation
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(()=>{
+  const dt = Math.min(clock.getDelta(),0.05), t = clock.elapsedTime;
+  walk = THREE.MathUtils.damp(walk,mode==='walk'?1:0,6,dt);
+  look = THREE.MathUtils.damp(look,mode==='look'?1:0,4,dt);
+  phase += dt*4.5;
+  for(const l of legs){
+    const p = phase+(l.s>0?Math.PI:0);
+    l.hip.rotation.x = Math.sin(p)*0.45*walk;
+    l.knee.rotation.x = Math.max(0,-Math.cos(p))*0.8*walk;
+  }
+  for(const a of arms){
+    const p = phase+(a.s>0?0:Math.PI);
+    a.sh.rotation.x = Math.sin(p)*0.35*walk;
+    a.elbow.rotation.x = -0.08-0.2*walk;
+  }
+  body.position.y = Math.abs(Math.cos(phase))*0.05*walk;
+  chest.scale.z = 1+Math.sin(t*1.8)*0.012;
+  const turn = Math.sin(t*0.9);
+  head.rotation.y = turn*0.95*look;
+  head.rotation.z = Math.sin(t*0.45)*0.09*look;
+  head.rotation.x = 0.04+Math.sin(t*1.8)*0.012;
+  for(const {p,x} of pupils) p.position.x = x+turn*0.035*look;
+  eyes.scale.y = t%4.2 < 0.13 ? 0.1 : 1;
+  boy.rotation.y = angle;
+  renderer.render(scene,camera);
+});
+                                           </script>
