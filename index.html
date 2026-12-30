@@ -228,4 +228,5 @@ renderer.setAnimationLoop(()=>{
   renderer.render(scene,camera);
 });
   (await import('./town.js')).default({scene,camera,renderer,boy,key,floor,add,group,mat});
+  (await import('./details.js')).default({scene,camera,renderer,key,add,group,mat});
 </script>
