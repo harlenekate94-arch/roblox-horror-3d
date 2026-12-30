@@ -69,9 +69,9 @@ function update(){
   else if(t<13){ pos = p.clone().add(V(-1,3.8,8)); look = p.clone().add(V(0.5,3,-2)); }
   else {
     const k = THREE.MathUtils.smoothstep(t,13,25);
-    pos = V(5.6,1.8,-10-k*0.5); look = V(8.6,3.2,-16);
+    pos = V(5.6,1.8,-10-k*0.5); look = V(9.2,3.2,-16);,-10-k*0.5); look = V(8.6,3.2,-16);
   }
-  camera.fov = 60; camera.position.copy(pos); camera.lookAt(look);
+  camera.fov = t>13 ? 70 : 60; camera.position.copy(pos); camera.lookAt(look);
   camera.updateProjectionMatrix();
   stand.updateMatrixWorld(true);
   end.style.opacity = THREE.MathUtils.smoothstep(t,25,27);
