@@ -1,0 +1,9 @@
+{
+  "name": "roblox-horror-3d",
+  "scripts": {
+    "start": "npx --yes serve"
+  },
+  "stackblitz": {
+    "startCommand": "npm start"
+  }
+}
