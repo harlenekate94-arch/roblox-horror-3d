@@ -227,4 +227,5 @@ renderer.setAnimationLoop(()=>{
   boy.rotation.y = angle;
   renderer.render(scene,camera);
 });
+  (await import('./town.js')).default({scene,camera,renderer,boy,key,floor,add,group,mat});
 </script>
