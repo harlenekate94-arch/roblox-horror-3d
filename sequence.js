@@ -16,7 +16,7 @@ scene.traverse(o=>{
 });
 
 // time, x, z
-const path = [[0,-1,0],[2,3,-1],[7,3,-11],[10,3,-11],[13,8.9,-14],[40,8.9,-14]];
+  const path = [[0,-1,0],[2,3,-1],[7,3,-11],[10,3,-11],[13,8.9,-13],[40,8.9,-13]];
 function where(t){
   let i = 0;
   while(i<path.length-2 && t>path[i+1][0]) i++;
@@ -69,7 +69,7 @@ function update(){
   else if(t<13){ pos = p.clone().add(V(-1,3.8,8)); look = p.clone().add(V(0.5,3,-2)); }
   else {
     const k = THREE.MathUtils.smoothstep(t,13,25);
-    pos = V(5.6,2.2,-10-k*0.5); look = V(8.6,3.2,-16);
+    pos = V(5.6,1.8,-10-k*0.5); look = V(8.6,3.2,-16);
   }
   camera.fov = 60; camera.position.copy(pos); camera.lookAt(look);
   camera.updateProjectionMatrix();
