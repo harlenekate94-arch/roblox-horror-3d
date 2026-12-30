@@ -167,7 +167,7 @@ renderer.domElement.addEventListener('pointerdown',()=>{ if(hidden) ui(true); })
   if(cine){
     const k = Math.min((now-start)/12000,1), e = k*k*(3-2*k);
     camera.fov = 45; camera.updateProjectionMatrix();
-    camera.position.set(-5.5+e*2,2.2+e*0.4,-9+e*1.8);
+    camera.position.set(-7+e*1.5,2.6+e*0.4,-11.5+e*1.5);
     camera.lookAt(0,3.3,0);
   }
   requestAnimationFrame(tick);
